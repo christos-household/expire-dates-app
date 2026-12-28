@@ -991,15 +991,51 @@
     }
   }
   
-  function renderProductList(products) {
+    function renderProductList(products) {
     document.getElementById('productCount').textContent = products.length + ' products';
     const html = products.map(p => 
-      '<div class="product-item">' +
-        '<div class="product-id">' + p.product_id + '</div>' +
-        '<div class="product-name">' + escapeHtml(p.name) + '</div>' +
+      '<div class="product-item" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+        '<div>' +
+          '<div class="product-id">' + p.product_id + '</div>' +
+          '<div class="product-name">' + escapeHtml(p.name) + '</div>' +
+        '</div>' +
+        (isUserAdmin ? '<button class="btn-move-icon" onclick="editProductName(\'' + p.product_id + '\')" title="Edit name">✏️</button>' : '') +
       '</div>'
     ).join('');
     document.getElementById('productList').innerHTML = html || '<div class="empty-state">No matches</div>';
+  }
+  
+  async function editProductName(productId) {
+    const product = allProducts.find(p => p.product_id === productId);
+    if (!product) return;
+    const input = prompt('Edit product name (' + productId + '):', product.name);
+    if (input === null) return;
+    const newName = input.trim();
+    if (!newName) { showToast('Name is required'); return; }
+    if (newName === product.name) return;
+    showToast('Saving...');
+    try {
+      const r = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'updateProductName',
+          productId: productId,
+          newName: newName,
+          telegramId: userId,
+          userName: userFullName,
+          projectId: currentProjectId || 'ADF'
+        })
+      });
+      const d = await r.json();
+      if (d.success) {
+        product.name = d.name;
+        const term = document.getElementById('productSearch').value.toLowerCase().trim();
+        renderProductList(allProducts.filter(p => !term || p.name.toLowerCase().includes(term)));
+        showToast('✓ ' + d.message);
+      } else {
+        showToast('Error: ' + (d.error || 'unknown'));
+      }
+    } catch (e) { showToast('Connection error'); }
   }
   
   function pickProduct(productId) {
