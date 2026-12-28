@@ -494,6 +494,9 @@
       <option value="">All locations</option>
     </select>
   </div>
+    <div style="padding: 0 16px 8px;">
+    <input type="text" class="search-box" id="inventorySearch" placeholder="Search product..." oninput="renderInventory()">
+  </div>
   <div class="admin-actions" id="adminActionsBar" style="display: none;">
     <button class="btn-5stars" onclick="enterSelectionMode('5stars')">🌟 5-Stars</button>
     <button class="btn-wh" onclick="enterSelectionMode('wh')">📦 WH</button>
@@ -512,6 +515,9 @@
     <select class="form-select" id="stocktakeLocationFilter" onchange="renderStocktake()">
       <option value="">All locations</option>
     </select>
+  </div>
+    <div style="padding: 0 16px 8px;">
+    <input type="text" class="search-box" id="stocktakeSearch" placeholder="Search product..." oninput="renderStocktake()">
   </div>
   <div class="count-info" id="stocktakeCount">Tap "Consume" to remove an item</div>
   <div id="stocktakeList"></div>
@@ -1107,7 +1113,11 @@
   
   function renderInventory() {
     const filter = document.getElementById('inventoryLocationFilter').value;
-    const filtered = filter ? allInventory.filter(i => i.location_id === filter) : allInventory;
+        const searchTerm = (document.getElementById('inventorySearch').value || '').toLowerCase().trim();
+    const filtered = allInventory.filter(i =>
+      (!filter || i.location_id === filter) &&
+      (!searchTerm || String(i.product_name || '').toLowerCase().includes(searchTerm))
+    );
     document.getElementById('inventoryCount').textContent = filtered.length + ' active items';
     
     const inSelectionMode = selectionMode !== null;
@@ -1140,7 +1150,11 @@
   
   function renderStocktake() {
     const filter = document.getElementById('stocktakeLocationFilter').value;
-    const filtered = filter ? allInventory.filter(i => i.location_id === filter) : allInventory;
+        const searchTerm = (document.getElementById('stocktakeSearch').value || '').toLowerCase().trim();
+    const filtered = allInventory.filter(i =>
+      (!filter || i.location_id === filter) &&
+      (!searchTerm || String(i.product_name || '').toLowerCase().includes(searchTerm))
+    );
     document.getElementById('stocktakeCount').textContent = filtered.length + ' active items';
     document.getElementById('stocktakeList').innerHTML = filtered.map(i => 
       '<div class="inv-item">' +
