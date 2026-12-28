@@ -272,6 +272,18 @@
       cursor: pointer;
       font-weight: 500;
     }
+    .btn-delete-items {
+      background: #c0392b;
+      color: #fff;
+      flex: 1;
+      padding: 10px;
+      font-size: 13px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .admin-actions button { padding: 10px 4px; white-space: nowrap; }
     .selection-bar {
       position: fixed;
       bottom: 0;
@@ -492,6 +504,7 @@
     <button class="btn-5stars" onclick="enterSelectionMode('5stars')">🌟 5-Stars</button>
     <button class="btn-wh" onclick="enterSelectionMode('wh')">📦 WH</button>
     <button class="btn-pdf" onclick="exportInventoryPDF()">📄 PDF</button>
+    <button class="btn-delete-items" onclick="enterSelectionMode('delete')">🗑️ Delete</button>
   </div>
   <div class="count-info" id="inventoryCount">Loading...</div>
   <div id="inventoryList"></div>
@@ -887,6 +900,7 @@
   }
   
   function showScreen(name) {
+    if (selectionMode !== null) exitSelectionMode();
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById('screen-' + name).classList.add('active');
     if (name === 'products' && allProducts.length === 0) loadProducts();
@@ -1528,7 +1542,7 @@
   // ============================================================
   // BULK TRANSFER (Send to 5-Stars / Return to WH) — admin only
   // ============================================================
-  let selectionMode = null; // null, '5stars', or 'wh'
+  let selectionMode = null; // null, '5stars', 'wh', or 'delete'
   let selectedItems = new Set();
   
   function enterSelectionMode(mode) {
@@ -1562,13 +1576,63 @@
   
   function updateSelectionInfo() {
     const count = selectedItems.size;
-    const label = selectionMode === '5stars' ? '5-Stars' : 'Warehouse';
+    const label = selectionMode === 'delete' ? 'DELETE' : (selectionMode === '5stars' ? '5-Stars' : 'Warehouse');
     document.getElementById('selectionInfo').textContent = 
       count + ' items selected → ' + label;
-    document.getElementById('confirmTransferBtn').disabled = count === 0;
+    const btn = document.getElementById('confirmTransferBtn');
+    btn.disabled = count === 0;
+    btn.textContent = selectionMode === 'delete' ? '🗑️ Delete' : 'Confirm';
+    btn.style.background = selectionMode === 'delete' ? '#c0392b' : '';
+  }
+  
+  // Admin only: permanently delete wrong entries
+  async function confirmDelete() {
+    const ids = Array.from(selectedItems);
+    if (ids.length === 0) return showToast('No items selected');
+    
+    const picked = allInventory.filter(i => selectedItems.has(i.item_id));
+    const lines = picked.slice(0, 10).map(i => '• ' + i.product_name + ' (' + i.quantity + ' ' + (i.unit || '') + ', ' + i.location_name + ')');
+    if (picked.length > 10) lines.push('... and ' + (picked.length - 10) + ' more');
+    
+    const answer = prompt('DELETE ' + ids.length + ' item(s) permanently?\n\n' + lines.join('\n') +
+      '\n\nAll their history and report data will be deleted too. This cannot be undone.\n\n1 = Confirm\n2 = Cancel');
+    if (answer === null || answer.trim() !== '1') return showToast('Cancelled. Nothing was deleted');
+    
+    const btn = document.getElementById('confirmTransferBtn');
+    btn.disabled = true;
+    btn.textContent = 'Deleting...';
+    
+    try {
+      const r = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'deleteItems',
+          itemIds: ids,
+          telegramId: userId,
+          userName: userFullName,
+          projectId: currentProjectId || 'ADF'
+        })
+      });
+      const d = await r.json();
+      if (d.success) {
+        showToast('✓ ' + d.message);
+        const deletedIds = new Set(ids);
+        allInventory = allInventory.filter(i => !deletedIds.has(i.item_id));
+        exitSelectionMode();
+      } else {
+        showToast('Error: ' + (d.error || 'unknown'));
+        updateSelectionInfo();
+      }
+    } catch (e) {
+      // The delete may have gone through, so show what the server has now
+      showToast('Connection error. Check the list');
+      exitSelectionMode();
+      loadInventoryAndRender('inventory');
+    }
   }
   
   async function confirmTransfer() {
+    if (selectionMode === 'delete') return confirmDelete();
     const count = selectedItems.size;
     if (count === 0) return showToast('No items selected');
     
