@@ -457,18 +457,9 @@
         <label class="form-label">Location / Pantry</label>
         <select class="form-select" id="locationSelect"><option value="">Loading...</option></select>
       </div>
-      <div class="form-group">
-        <label class="form-label">Quantity</label>
+            <div class="form-group">
+        <label class="form-label">Quantity (pieces)</label>
         <input type="number" class="form-input" id="itemQuantity" min="1" step="1" placeholder="e.g. 3">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Unit</label>
-        <select class="form-select" id="itemUnit">
-          <option value="">Select unit...</option>
-          <option value="box">Box</option>
-          <option value="pack">Pack</option>
-          <option value="piece">Piece</option>
-        </select>
       </div>
       <div class="form-group">
         <label class="form-label">Expiry Date</label>
@@ -1027,7 +1018,6 @@
     document.getElementById('deliverySearch').value = '';
     document.getElementById('deliverySearchResults').innerHTML = '';
     document.getElementById('itemQuantity').value = '';
-    document.getElementById('itemUnit').value = '';
     document.getElementById('itemExpiry').value = '';
     document.getElementById('locationSelect').value = '';
   }
@@ -1035,7 +1025,7 @@
   function addItemToDelivery() {
     const locationId = document.getElementById('locationSelect').value;
     const quantity = parseInt(document.getElementById('itemQuantity').value);
-    const unit = document.getElementById('itemUnit').value;
+    const unit = 'piece';
     const expiry = document.getElementById('itemExpiry').value;
     if (!pickedProduct) return showToast('Pick a product first');
     if (!locationId) return showToast('Select a location');
